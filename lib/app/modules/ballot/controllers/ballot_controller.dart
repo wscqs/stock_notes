@@ -2,9 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:remixicon/remixicon.dart';
 
+import '../../../../utils/qs_cache.dart';
 import '../../base/base_controller.dart';
 
 class BallotController extends BaseController {
+  BallotController() : this.withCache();
+
+  static const customItemsCacheKey = 'ballot_custom_web_items';
+  final List<dynamic> Function() cacheReader;
+  final void Function(List<Map<String, String>> items) cacheWriter;
+
+  BallotController.withCache({
+    List<dynamic> Function()? cacheReader,
+    void Function(List<Map<String, String>> items)? cacheWriter,
+  })  : cacheReader = cacheReader ??
+            (() => QsCache.get<List<dynamic>>(customItemsCacheKey) ?? const []),
+        cacheWriter = cacheWriter ??
+            ((items) => QsCache.set(customItemsCacheKey, items)) {
+    items.addAll(_readCustomItems());
+  }
+
   /// 选票清单项
   final items = <BallotItem>[
     BallotItem(
@@ -41,6 +58,59 @@ class BallotController extends BaseController {
       url: 'https://ths-today.app.workbuddy.host/?sharecode=NOF5SC6TMB',
     ),
   ].obs;
+
+  List<BallotItem> _readCustomItems() {
+    final cached = cacheReader();
+    return cached
+        .whereType<Map>()
+        .map((entry) {
+          final title = entry['title']?.toString().trim() ?? '';
+          final url = entry['url']?.toString().trim() ?? '';
+          if (title.isEmpty || !_isValidWebUrl(url)) return null;
+          return BallotItem(
+            title: title,
+            url: url,
+            icon: Remix.link,
+            isCustom: true,
+          );
+        })
+        .whereType<BallotItem>()
+        .toList();
+  }
+
+  bool addCustomItem(String title, String url) {
+    title = title.trim();
+    url = url.trim();
+    if (title.isEmpty || !_isValidWebUrl(url)) return false;
+    items.add(BallotItem(
+      title: title,
+      url: url,
+      icon: Remix.link,
+      isCustom: true,
+    ));
+    _saveCustomItems();
+    return true;
+  }
+
+  bool deleteCustomItem(BallotItem item) {
+    if (!item.isCustom || !items.remove(item)) return false;
+    _saveCustomItems();
+    return true;
+  }
+
+  void _saveCustomItems() {
+    cacheWriter(items
+        .where((item) => item.isCustom)
+        .map((item) => item.toJson())
+        .toList());
+  }
+
+  static bool _isValidWebUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
 }
 
 class BallotItem {
@@ -48,10 +118,14 @@ class BallotItem {
   final String url;
   final IconData icon;
   final bool isLocalAsset;
+  final bool isCustom;
 
   BallotItem(
       {required this.title,
       required this.url,
       required this.icon,
-      this.isLocalAsset = false});
+      this.isLocalAsset = false,
+      this.isCustom = false});
+
+  Map<String, String> toJson() => {'title': title, 'url': url};
 }

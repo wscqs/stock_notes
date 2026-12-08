@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:get/get.dart';
 import 'package:zikzak_inappwebview/zikzak_inappwebview.dart';
 
@@ -22,6 +23,13 @@ class BallotView extends GetView<BallotController> {
       appBar: AppBar(
         title: Text(TextKey.xuanpiao.tr),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: TextKey.xinzengwangye.tr,
+            icon: const Icon(Icons.add),
+            onPressed: _showAddDialog,
+          ),
+        ],
       ),
       body: Obx(() {
         return ListView.separated(
@@ -36,7 +44,7 @@ class BallotView extends GetView<BallotController> {
           ),
           itemBuilder: (context, index) {
             final item = controller.items[index];
-            return ListTile(
+            final tile = ListTile(
               leading: Icon(
                 item.icon,
                 color: Get.theme.colorScheme.primary,
@@ -51,15 +59,136 @@ class BallotView extends GetView<BallotController> {
               ),
               onTap: () => _openWeb(item),
             );
+            if (!item.isCustom) return tile;
+            return Slidable(
+              key: ValueKey('ballot-custom-${item.url}'),
+              endActionPane: ActionPane(
+                motion: const DrawerMotion(),
+                children: [
+                  SlidableAction(
+                    onPressed: (_) => _confirmDelete(item),
+                    backgroundColor: Get.theme.colorScheme.error,
+                    foregroundColor: Get.theme.colorScheme.onError,
+                    icon: Icons.delete,
+                    label: TextKey.delete.tr,
+                  ),
+                ],
+              ),
+              child: tile,
+            );
           },
         );
       }),
     );
   }
 
+  Future<void> _showAddDialog() async {
+    final titleController = TextEditingController();
+    final urlController = TextEditingController();
+    final error = ''.obs;
+    await Get.dialog<void>(AlertDialog(
+      title: Text(TextKey.xinzengwangye.tr),
+      content: SingleChildScrollView(
+        child: Obx(() => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  key: const Key('ballot_title_field'),
+                  controller: titleController,
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: TextKey.biaoti.tr),
+                ),
+                TextField(
+                  key: const Key('ballot_url_field'),
+                  controller: urlController,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(
+                    labelText: TextKey.wangyedizhi.tr,
+                    hintText: 'https://example.com',
+                    suffixIcon: IconButton(
+                      key: const Key('ballot_bridge_help'),
+                      tooltip: TextKey.jierushuoming.tr,
+                      icon: const Icon(Icons.help_outline),
+                      onPressed: _showBridgeHelp,
+                    ),
+                  ),
+                ),
+                if (error.value.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(
+                      error.value,
+                      style: TextStyle(color: Get.theme.colorScheme.error),
+                    ),
+                  ),
+              ],
+            )),
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(TextKey.quxiao.tr),
+        ),
+        TextButton(
+          onPressed: () {
+            final title = titleController.text.trim();
+            final url = urlController.text.trim();
+            if (title.isEmpty) {
+              error.value = TextKey.qingshurubiaoti.tr;
+              return;
+            }
+            if (!controller.addCustomItem(title, url)) {
+              error.value = TextKey.wangyedizhicuowu.tr;
+              return;
+            }
+            Get.back();
+          },
+          child: Text(TextKey.queren.tr),
+        ),
+      ],
+    ));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      titleController.dispose();
+      urlController.dispose();
+    });
+  }
+
+  void _showBridgeHelp() {
+    Get.dialog<void>(AlertDialog(
+      title: Text(TextKey.jierushuoming.tr),
+      content: SingleChildScrollView(
+        child: SelectableText(TextKey.jierutishi.tr),
+      ),
+      actions: [
+        TextButton(
+          onPressed: Get.back,
+          child: Text(TextKey.zhidao.tr),
+        ),
+      ],
+    ));
+  }
+
+  Future<void> _confirmDelete(BallotItem item) async {
+    final confirmed = await Get.dialog<bool>(AlertDialog(
+      title: Text(TextKey.querenshanchu.tr),
+      content: Text(item.title),
+      actions: [
+        TextButton(
+          onPressed: () => Get.back(result: false),
+          child: Text(TextKey.quxiao.tr),
+        ),
+        TextButton(
+          onPressed: () => Get.back(result: true),
+          child: Text(TextKey.delete.tr),
+        ),
+      ],
+    ));
+    if (confirmed == true) controller.deleteCustomItem(item);
+  }
+
   /// 应用内 WebView 打开。注入 `StockNotesBridge.openStock(json)` 桥，
   /// 并拦截 `stocknotes://stock?code=...` scheme 作为兜底，
-  /// 页面里点股票卡片 → 把 {"code","name","market","lbts"} 交给原生打开详情页
+  /// 页面里点股票卡片 → 把 {"code"} 交给原生打开详情页
   Future<void> _openWeb(BallotItem item) async {
     final resource =
         item.isLocalAsset ? await rootBundle.loadString(item.url) : item.url;
@@ -134,8 +263,6 @@ class BallotView extends GetView<BallotController> {
             if (url.scheme == 'stocknotes') {
               _openStockDetail(jsonEncode({
                 'code': url.queryParameters['code'] ?? '',
-                'name': url.queryParameters['name'] ?? '',
-                'market': url.queryParameters['market'] ?? 0,
               }));
               return false; // 阻止 WebView 加载未知 scheme
             }
@@ -149,7 +276,7 @@ class BallotView extends GetView<BallotController> {
         ));
   }
 
-  /// 网页回传的 {"code": "002708", "name": "光洋股份", ...} → 打开自家股票页
+  /// 网页回传的 {"code": "002708"} → 打开自家股票页
   void _openStockDetail(String jsonStr) {
     try {
       final map = jsonDecode(jsonStr) as Map<String, dynamic>;

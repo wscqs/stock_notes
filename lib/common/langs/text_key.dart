@@ -1,4 +1,12 @@
 class TextKey {
+  static const xinzengwangye = 'xinzengwangye';
+  static const wangyedizhi = 'wangyedizhi';
+  static const jierushuoming = 'jierushuoming';
+  static const qingshurubiaoti = 'qingshurubiaoti';
+  static const wangyedizhicuowu = 'wangyedizhicuowu';
+  static const zhidao = 'zhidao';
+  static const jierutishi = 'jierutishi';
+
   static const shezhi = 'shezhi'; // 设置
   static const guanyu = 'guanyu'; // 关于
   static const yijianfankui = 'yijianfankui'; // 意见反馈
@@ -482,6 +490,16 @@ const Map<String, String> zh = {
   TextKey.paixuShouyilv: '收益率',
   TextKey.paixuShouyie: '收益额',
   TextKey.paixuGupiaoDaima: '股票代码',
+  TextKey.xinzengwangye: '新增网页',
+  TextKey.wangyedizhi: '网页地址',
+  TextKey.jierushuoming: '接入说明',
+  TextKey.qingshurubiaoti: '请输入标题',
+  TextKey.wangyedizhicuowu: '请输入有效的 http 或 https 地址',
+  TextKey.zhidao: '知道了',
+  TextKey.jierutishi:
+      '''网页中调用 StockNotesBridge.openStock(JSON.stringify({"code":"600000"}))，即可打开股票编辑/详情页。
+
+也可以使用链接 stocknotes://stock?code=600000。''',
 };
 
 const Map<String, String> en = {
@@ -762,4 +780,14 @@ A privacy-first, offline investment journaling and review app. All data is store
   TextKey.paixuShouyilv: 'Yield',
   TextKey.paixuShouyie: 'Profit',
   TextKey.paixuGupiaoDaima: 'Code',
+  TextKey.xinzengwangye: 'New Web Page',
+  TextKey.wangyedizhi: 'Web Address',
+  TextKey.jierushuoming: 'Integration Help',
+  TextKey.qingshurubiaoti: 'Please enter a title',
+  TextKey.wangyedizhicuowu: 'Enter a valid http or https address',
+  TextKey.zhidao: 'Got it',
+  TextKey.jierutishi:
+      '''In your web page, call StockNotesBridge.openStock(JSON.stringify({"code":"600000"})) to open the stock edit/detail page.
+
+Alternatively, use stocknotes://stock?code=600000.''',
 };
