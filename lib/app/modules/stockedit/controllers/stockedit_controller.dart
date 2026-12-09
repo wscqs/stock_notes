@@ -5,13 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart' hide Value; //Value drift有用
-import 'package:remixicon/remixicon.dart';
 import 'package:stock_notes/common/extension/StockTrade++.dart';
 import 'package:stock_notes/common/globle_service.dart';
 import 'package:stock_notes/common/https/qs_api.dart';
 import 'package:stock_notes/common/langs/text_key.dart';
 import 'package:stock_notes/common/services/stock_name_service.dart';
 import 'package:stock_notes/common/web/stock_ext_links.dart';
+import 'package:stock_notes/common/web/stock_web_bridge.dart';
 import 'package:stock_notes/common/web/webview_widget.dart';
 import 'package:stock_notes/common/widget/stock_trade_dialog.dart';
 import 'package:stock_notes/common/widget/trade_profit_chart_sheet.dart';
@@ -23,12 +23,12 @@ import 'package:stock_notes/utils/share_image_util.dart';
 
 import '../../../../common/database/DatabaseManager.dart';
 import '../../../../common/database/database.dart';
-import '../../../../common/web/webview_page.dart';
 import '../../../../utils/stock_link_utils.dart';
 import '../../../routes/app_pages.dart';
 import '../../base/base_controller.dart';
 import '../../tagsedit/views/tagsedit_view.dart';
 import '../stockedit_args.dart';
+import '../views/stock_ext_link_picker_dialog.dart';
 
 class StockeditController extends BaseController {
   final db = Get.find<DatabaseManager>().db;
@@ -782,7 +782,7 @@ class StockeditController extends BaseController {
       return;
     }
     final loadResource = resource;
-    Get.to(() => WebViewPage(
+    Get.to(() => buildStockBridgeWebView(
           loadResource: loadResource,
           webViewType:
               link.isLocalAsset ? WebViewType.HTMLTEXT : WebViewType.URL,
@@ -795,102 +795,14 @@ class StockeditController extends BaseController {
     openExtLink(link);
   }
 
-  /// 选择关联链接弹窗：多选 + 预览 + 拖拽排序，确定后写全局缓存并刷新按钮
+  /// 选择关联链接弹窗：多选 + 预览 + 拖拽排序 + 自定义网页管理
   void showExtLinkPicker() {
     FocusManager.instance.primaryFocus?.unfocus();
-    final tempOrder = StockExtLinks.orderedIds().toList();
-    final tempSelected = extLinkIds.toSet();
-    Get.dialog(StatefulBuilder(
-      builder: (context, setState) {
-        void toggle(String id, bool checked) {
-          setState(() {
-            if (checked) {
-              tempSelected.remove(id);
-            } else {
-              tempSelected.add(id);
-            }
-          });
-        }
-
-        Widget buildCell(String id, int index) {
-          final link = StockExtLinks.byId(id);
-          if (link == null) return SizedBox.shrink(key: ValueKey(id));
-          final checked = tempSelected.contains(id);
-          return Row(
-            key: ValueKey(id),
-            children: [
-              Checkbox(
-                value: checked,
-                onChanged: (_) => toggle(id, checked),
-              ),
-              Icon(link.icon, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => toggle(id, checked),
-                  child: Text(link.title),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.visibility_outlined),
-                tooltip: link.title,
-                onPressed: () => previewExtLink(link),
-              ),
-              ReorderableDragStartListener(
-                index: index,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(
-                    RemixIcons.drag_move_2_line,
-                    size: 20,
-                    color: Get.theme.hintColor,
-                  ),
-                ),
-              ),
-            ],
-          );
-        }
-
-        return AlertDialog(
-          title: Text(TextKey.xuanzeguanlianlianjie.tr,
-              style: const TextStyle(fontSize: 20)),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ReorderableListView(
-              shrinkWrap: true,
-              buildDefaultDragHandles: false,
-              onReorder: (oldIndex, newIndex) {
-                setState(() {
-                  if (newIndex > oldIndex) newIndex--;
-                  final id = tempOrder.removeAt(oldIndex);
-                  tempOrder.insert(newIndex, id);
-                });
-              },
-              children: [
-                for (var i = 0; i < tempOrder.length; i++)
-                  buildCell(tempOrder[i], i),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Get.back(),
-              child: Text(TextKey.quxiao.tr),
-            ),
-            TextButton(
-              onPressed: () {
-                StockExtLinks.saveOrderedIds(tempOrder);
-                final ordered = tempOrder.where(tempSelected.contains).toList();
-                StockExtLinks.saveSelectedIds(ordered);
-                extLinkIds.value = ordered;
-                Get.back();
-              },
-              child: Text(TextKey.queding.tr),
-            ),
-          ],
-        );
-      },
+    Get.dialog(StockExtLinkPickerDialog(
+      initialOrder: StockExtLinks.orderedIds(),
+      initialSelected: StockExtLinks.selectedIds().toSet(),
+      onPreview: previewExtLink,
+      onSelectionChanged: (ids) => extLinkIds.value = ids,
     ));
   }
 

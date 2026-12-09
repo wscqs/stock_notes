@@ -6,6 +6,7 @@ class TextKey {
   static const wangyedizhicuowu = 'wangyedizhicuowu';
   static const zhidao = 'zhidao';
   static const jierutishi = 'jierutishi';
+  static const gupiaolianjietishi = 'gupiaolianjietishi';
 
   static const shezhi = 'shezhi'; // 设置
   static const guanyu = 'guanyu'; // 关于
@@ -496,6 +497,15 @@ const Map<String, String> zh = {
   TextKey.qingshurubiaoti: '请输入标题',
   TextKey.wangyedizhicuowu: '请输入有效的 http 或 https 地址',
   TextKey.zhidao: '知道了',
+  TextKey.gupiaolianjietishi: '''请输入完整的 http 或 https 链接，需要传入股票代码的位置使用 xxxxxx 占位。
+
+例如：
+https://example.com/quote?code=xxxxxx
+
+打开股票 sz300848 时，会访问：
+https://example.com/quote?code=300848
+
+不带 xxxxxx 时，将直接打开填写的固定网址。目前关联链接仅支持 A 股，xxxxxx 会替换为 6 位股票代码，不带 sh、sz、bj 市场前缀。''',
   TextKey.jierutishi:
       '''网页中调用 StockNotesBridge.openStock(JSON.stringify({"code":"600000"}))，即可打开股票编辑/详情页。
 
@@ -786,6 +796,16 @@ A privacy-first, offline investment journaling and review app. All data is store
   TextKey.qingshurubiaoti: 'Please enter a title',
   TextKey.wangyedizhicuowu: 'Enter a valid http or https address',
   TextKey.zhidao: 'Got it',
+  TextKey.gupiaolianjietishi:
+      '''Enter a complete http or https URL. Use xxxxxx where the stock code belongs.
+
+Example:
+https://example.com/quote?code=xxxxxx
+
+For sz300848, the app opens:
+https://example.com/quote?code=300848
+
+Without xxxxxx, the fixed URL opens unchanged. Related links currently support A-shares only; xxxxxx is replaced by the six-digit code without the sh, sz, or bj market prefix.''',
   TextKey.jierutishi:
       '''In your web page, call StockNotesBridge.openStock(JSON.stringify({"code":"600000"})) to open the stock edit/detail page.
 

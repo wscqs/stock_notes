@@ -15,6 +15,7 @@ class StockExtLink {
     this.useMarketPrefix = false,
     this.useMarketPrefixLower = false,
     this.useMarketSuffix = false,
+    this.isCustom = false,
   });
 
   /// 唯一标识，用于勾选存储
@@ -25,6 +26,9 @@ class StockExtLink {
 
   /// 选择弹窗 cell 左侧图标
   final IconData icon;
+
+  /// 是否用户新增，可删除
+  final bool isCustom;
 
   /// URL 模板（含 xxxxxx 占位符）或本地 asset 路径
   final String urlTemplate;
@@ -50,9 +54,10 @@ class StockExtLinks {
 
   static const _cacheKey = 'stock_ext_link_selection';
   static const _cacheOrderKey = 'stock_ext_link_order';
+  static const _customCacheKey = 'stock_ext_link_custom_items';
   static const _placeholder = 'xxxxxx';
 
-  static const List<StockExtLink> all = [
+  static const List<StockExtLink> _builtIns = [
     StockExtLink(
       id: 'kline_baidu',
       title: 'k线百',
@@ -148,6 +153,90 @@ class StockExtLinks {
           'https://basic.10jqka.com.cn/astockph/briefinfo/financen.html?code=xxxxxx',
     ),
   ];
+
+  /// 内置项保持静态；自定义项从本地缓存读取后合并。
+  static List<StockExtLink> get all => [..._builtIns, ..._customLinks()];
+
+  static List<StockExtLink> _customLinks() {
+    final cached = QsCache.get<List<dynamic>>(_customCacheKey) ?? const [];
+    final ids = <String>{};
+    return cached
+        .whereType<Map>()
+        .map((entry) {
+          final id = entry['id']?.toString().trim() ?? '';
+          final title = entry['title']?.toString().trim() ?? '';
+          final url = entry['url']?.toString().trim() ?? '';
+          if (id.isEmpty ||
+              title.isEmpty ||
+              !_isValidUrl(url) ||
+              !ids.add(id)) {
+            return null;
+          }
+          return StockExtLink(
+            id: id,
+            title: title,
+            urlTemplate: url,
+            icon: RemixIcons.global_line,
+            isCustom: true,
+          );
+        })
+        .whereType<StockExtLink>()
+        .toList();
+  }
+
+  static bool _isValidUrl(String url) {
+    final uri = Uri.tryParse(url);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
+
+  /// 新增后立即追加到排序并勾选；标题为空或网址非法时返回 null；允许重复地址。
+  static StockExtLink? addCustom(String title, String url) {
+    title = title.trim();
+    url = url.trim();
+    if (title.isEmpty || !_isValidUrl(url)) return null;
+    final custom = _customLinks();
+    final usedIds = all.map((link) => link.id).toSet();
+    var id = 'custom_${DateTime.now().microsecondsSinceEpoch}';
+    while (usedIds.contains(id)) {
+      id = '${id}_1';
+    }
+    final link = StockExtLink(
+      id: id,
+      title: title,
+      urlTemplate: url,
+      icon: RemixIcons.global_line,
+      isCustom: true,
+    );
+    custom.add(link);
+    _saveCustomLinks(custom);
+    saveOrderedIds([...orderedIds(), id]);
+    saveSelectedIds([...selectedIds(), id]);
+    return link;
+  }
+
+  static bool deleteCustom(String id) {
+    final custom = _customLinks();
+    final next = custom.where((link) => link.id != id).toList();
+    if (next.length == custom.length) return false;
+    _saveCustomLinks(next);
+    saveOrderedIds(orderedIds().where((item) => item != id).toList());
+    saveSelectedIds(selectedIds().where((item) => item != id).toList());
+    return true;
+  }
+
+  static void _saveCustomLinks(List<StockExtLink> links) {
+    QsCache.set(
+        _customCacheKey,
+        links
+            .map((link) => {
+                  'id': link.id,
+                  'title': link.title,
+                  'url': link.urlTemplate,
+                })
+            .toList());
+  }
 
   static const List<String> defaultSelectedIds = [
     'kline_baidu',
