@@ -31,7 +31,9 @@ class HomedrawerPage extends StatelessWidget {
           DrawerHeader(
             decoration: BoxDecoration(color: Colors.red),
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () {
+                parentVC.closeDrawer();
                 parentVC.pushFamousPage();
               },
               child: Center(
